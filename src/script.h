@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <stdbool.h>
+
 typedef enum
 {
     SCRIPT_RUN_ONCE,
@@ -29,5 +31,5 @@ typedef enum
     SCRIPT_RUN_END,
 } script_run_t;
 
-void script_run(int fd, const char *script_filename);
+bool script_run(int fd, const char *script_filename);
 const char *script_run_state_to_string(script_run_t state);

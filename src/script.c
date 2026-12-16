@@ -411,7 +411,7 @@ static int api_ttysearch(lua_State *L)
     return 1;
 }
 
-static void script_buffer_run(lua_State *L, const char *script_buffer)
+static bool script_buffer_run(lua_State *L, const char *script_buffer)
 {
     int error;
 
@@ -421,23 +421,28 @@ static void script_buffer_run(lua_State *L, const char *script_buffer)
     {
         tio_warning_printf("lua: %s\n", lua_tostring(L, -1));
         lua_pop(L, 1);  /* Pop error message from the stack */
+        return false;
     }
+
+    return true;
 }
 
-static void script_file_run(lua_State *L, const char *filename)
+static bool script_file_run(lua_State *L, const char *filename)
 {
     if (strlen(filename) == 0)
     {
         tio_warning_printf("Missing script filename\n");
-        return;
+        return false;
     }
 
     if (luaL_dofile(L, filename))
     {
         tio_warning_printf("lua: %s", lua_tostring(L, -1));
         lua_pop(L, 1);  /* pop error message from the stack */
-        return;
+        return false;
     }
+
+    return true;
 }
 
 static const struct luaL_Reg tio_lib[] =
@@ -490,9 +495,11 @@ static int luaopen_tio(lua_State *L)
 }
 #endif
 
-void script_run(int fd, const char *script_filename)
+/* Returns false if the script failed */
+bool script_run(int fd, const char *script_filename)
 {
     lua_State *L;
+    bool success = true;
 
     device_fd = fd;
 
@@ -515,20 +522,22 @@ void script_run(int fd, const char *script_filename)
     if (script_filename != NULL)
     {
         tio_printf("Running script %s", script_filename);
-        script_file_run(L, script_filename);
+        success = script_file_run(L, script_filename);
     }
     else if (option.script_filename != NULL)
     {
         tio_printf("Running script %s", option.script_filename);
-        script_file_run(L, option.script_filename);
+        success = script_file_run(L, option.script_filename);
     }
     else if (option.script != NULL)
     {
         tio_printf("Running script");
-        script_buffer_run(L, option.script);
+        success = script_buffer_run(L, option.script);
     }
 
     lua_close(L);
+
+    return success;
 }
 
 const char *script_run_state_to_string(script_run_t state)

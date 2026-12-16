@@ -2533,6 +2533,7 @@ int tty_connect(void)
     static bool first = true;
     int    status;
     bool   do_timestamp = false;
+    bool   script_success = true;
     char*  now = NULL;
     struct timeval tval_before = {}, tval_now, tval_result;
 
@@ -2657,7 +2658,7 @@ int tty_connect(void)
     /* Manage script activation */
     if (option.script_run != SCRIPT_RUN_NEVER)
     {
-        script_run(device_fd, NULL);
+        script_success = script_run(device_fd, NULL);
 
         if (option.script_run == SCRIPT_RUN_ONCE)
         {
@@ -2668,7 +2669,7 @@ int tty_connect(void)
     // Exit if piped input
     if (interactive_mode == false)
     {
-        exit(EXIT_SUCCESS);
+        exit(script_success ? EXIT_SUCCESS : EXIT_FAILURE);
     }
 
     if (option.exec != NULL)
