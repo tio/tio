@@ -1266,7 +1266,7 @@ void tty_configure(void)
         BAUDRATE_CASES
 
         default:
-#if defined (HAVE_TERMIOS2) || defined (HAVE_IOSSIOSPEED)
+#if defined (HAVE_TERMIOS2) || defined (HAVE_IOSSIOSPEED) || defined (__CYGWIN__)
             standard_baudrate = false;
             break;
 #else
@@ -2361,7 +2361,7 @@ void tty_wait_for_device(void)
                 // Happens when port unpluged
                 if (errno == EACCES)
                 {
-                    goto error;
+                    break;
                 }
 #elif defined(__APPLE__)
                 if (errno == EBADF)
@@ -2578,11 +2578,33 @@ int tty_connect(void)
     /* Manage print output mode */
     tty_output_mode_set(option.output_mode);
 
+#if defined(__CYGWIN__)
+    if (!standard_baudrate)
+    {
+        /* Cygwin drops DTR if the speed is B0, so apply a standard speed until
+         * setspeed() sets the requested one */
+        cfsetispeed(&tio, B9600);
+        cfsetospeed(&tio, B9600);
+    }
+#endif
+
     /* Save current port settings */
     if (tcgetattr(device_fd, &tio_old) < 0)
     {
-        tio_error_printf_silent("Could not get port settings (%s)", strerror(errno));
-        goto error_tcgetattr;
+#if defined(__CYGWIN__)
+        /* Cygwin can not represent the current settings, e.g. because the port
+         * was left at a non-standard baud rate. There is nothing valid to
+         * restore so use the new settings instead. */
+        if (errno == EINVAL)
+        {
+            tio_old = tio;
+        }
+        else
+#endif
+        {
+            tio_error_printf_silent("Could not get port settings (%s)", strerror(errno));
+            goto error_tcgetattr;
+        }
     }
 
 #ifdef HAVE_IOSSIOSPEED
